@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a3f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Hat Game</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#0a1a3f;--panel:#13275a;--ink:#f6efd9;--mute:#9db0dc;--pop:#d4a537;--ok:#ecc766;--bad:#ff6b6b;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.4 "Avenir Next",Avenir,"Trebuchet MS",system-ui,sans-serif}
+#app{min-height:100%;display:flex;flex-direction:column;gap:14px;padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+h1{color:var(--pop);font:800 44px/1 Georgia,"Times New Roman",serif;margin:8px 0 0;letter-spacing:-1px}
+h2{font:700 26px/1.15 Georgia,serif;margin:0}
+p{margin:0;color:var(--mute)}
+.card{background:var(--panel);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+button{font:inherit;font-weight:700;border:0;border-radius:var(--r);padding:16px;background:var(--pop);color:#0a1a3f;width:100%;cursor:pointer}
+button:active{transform:scale(.98)}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--mute)}
+button.ok{background:var(--ok)}
+button:disabled{opacity:.4}
+.step{display:flex;align-items:center;gap:14px}
+.step button{width:52px;padding:10px;font-size:24px}
+.step b{font-size:26px;min-width:34px;text-align:center}
+input[type=text]{font:inherit;width:100%;padding:14px;border-radius:12px;border:2px solid transparent;background:#f6efd9;color:#0a1a3f}
+input[type=text]:focus,button:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--pop)}
+.big{font:800 clamp(34px,11vw,56px)/1.1 Georgia,serif;text-align:center;word-break:break-word}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;text-align:center}
+.timer{font:800 64px/1 Georgia,serif;text-align:center}
+.timer.warn{color:var(--bad)}
+.tag{display:inline-block;background:var(--pop);color:#0a1a3f;border-radius:99px;padding:4px 14px;font-weight:700;align-self:center}
+table{width:100%;border-collapse:collapse}
+td,th{padding:9px 6px;text-align:center}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:14px}
+tr+tr td{border-top:1px solid #2b4380}
+td.t{font-weight:800;color:var(--pop)}
+label.chk{display:flex;gap:12px;align-items:center;background:#0a1a3f;border-radius:12px;padding:12px}
+label.chk input{width:24px;height:24px;accent-color:var(--bad)}
+label.chk.off span{text-decoration:line-through;color:var(--mute)}
+.sp{flex:1}
+button.sm{width:auto;align-self:flex-end;padding:8px 16px;font-size:15px}
+input[type=checkbox]{width:26px;height:26px;accent-color:var(--pop)}
+@media (prefers-reduced-motion:no-preference){.pulse{animation:p 1s infinite}@keyframes p{50%{transform:scale(1.04)}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $=document.getElementById('app');
+const KEY='hatgame.v2';
+const RULES=[
+ ['Describe it','Say anything except the name or words that rhyme with it.'],
+ ['One word','Give a single word as the clue. Just one.'],
+ ['Act it out','No words or sounds. Gestures only.']];
+let S=load(),T=null,AC=null;
+function fresh(){return{screen:'home',np:6,nt:2,custom:false,time:60,pi:0,names:[],teams:[],round:1,cur:0,hat:[],remaining:60,carry:0,turn:null,why:''}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return fresh();
+ if(s.screen==='play'){s.hat.push(s.turn.current);s.turn.current=null;s.why='time';s.screen='review'}return s}catch(e){return fresh()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const total=t=>t.s.reduce((a,b)=>a+b,0);
+const $q=s=>document.querySelector(s);
+function beep(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+ [0,.25,.5].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=d>.4?880:660;o.connect(g);g.connect(AC.destination);
+ const t=AC.currentTime+d;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start(t);o.stop(t+.25)});
+ navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function board(){const ts=S.teams.slice().sort((a,b)=>total(b)-total(a));
+ return `<div class="card"><table><tr><th>Team</th><th>R1</th><th>R2</th><th>R3</th><th>Total</th></tr>`+
+ ts.map(t=>`<tr><td>${esc(t.name)}</td>${t.s.map((v,i)=>`<td>${i<S.round||S.screen==='final'?v:'–'}</td>`).join('')}<td class="t">${total(t)}</td></tr>`).join('')+`</table></div>`}
+
+const V={
+home:()=>`<h1>Hat Game</h1><p>Describe it, then one word, then act it out. Same names, three rounds.</p>
+<div class="card"><div class="row"><span>Players</span><div class="step"><button data-a="np-">−</button><b>${S.np}</b><button data-a="np+">+</button></div></div>
+<div class="row"><span>Teams</span><div class="step"><button data-a="nt-">−</button><b>${S.nt}</b><button data-a="nt+">+</button></div></div>
+<label class="row"><span>Choose team names</span><input type="checkbox" id="cust" ${S.custom?'checked':''}></label>
+<div><div class="row"><span>Time per turn</span><b>${S.time>=60?Math.floor(S.time/60)+'m ':''}${S.time%60?S.time%60+'s':''}</b></div>
+<input type="range" id="tm" min="30" max="120" step="15" value="${S.time}" aria-label="Time per turn"></div></div>
+<div class="sp"></div><button data-a="begin">Add names</button>`,
+names:()=>`<h2>Player ${S.pi+1} of ${S.np}</h2><p>Write 3 famous people. Keep them secret from the others.</p>
+<div class="card">${[0,1,2].map(i=>`<input type="text" class="nm" placeholder="Famous person ${i+1}" autocomplete="off" autocapitalize="words" aria-label="Name ${i+1}">`).join('')}</div>
+<div class="sp"></div><button data-a="addnames">${S.pi+1<S.np?'Hide and pass the phone':'Done'}</button>`,
+teams:()=>`<h2>Name your teams</h2><div class="card">${Array.from({length:S.nt},(_,i)=>`<input type="text" class="tn" value="Team ${i+1}" aria-label="Team ${i+1} name" autocomplete="off">`).join('')}</div>
+<p>${S.names.length} names are in the hat.</p><div class="sp"></div><button data-a="startgame">Start round 1</button>`,
+pass:()=>`<span class="tag">Round ${S.round}: ${RULES[S.round-1][0]}</span><div class="stage"><div class="big">Pass the phone to the next team</div><p>${esc(S.teams[S.cur].name)}, you are up.</p></div><button data-a="passed">I have the phone</button>`,
+ready:()=>{const t=S.teams[S.cur],[r,d]=RULES[S.round-1];
+ return `<span class="tag">Round ${S.round}: ${r}</span><div class="stage"><p>Up next</p><div class="big">${esc(t.name)}</div><p>${d}</p>
+ <p>${S.hat.length} name${S.hat.length==1?'':'s'} left in the hat</p><div class="timer">${S.remaining}s</div></div>
+ <button data-a="go" class="pulse">Start timer</button><button class="alt" data-a="board">Scores</button>`},
+board:()=>`<h2>Scores</h2>${board()}<div class="sp"></div><button data-a="back">Back</button>`,
+play:()=>`<button class="alt sm" data-a="giveup">Give up</button><span class="tag">${esc(S.teams[S.cur].name)} · ${RULES[S.round-1][0]}</span>
+<div class="timer" id="t">${Math.ceil(S.turn.left/1000)}</div>
+<div class="stage"><div class="big" id="nm">${esc(S.turn.current)}</div><p>Guessed this turn: <b id="gc">${S.turn.guessed.length}</b></p></div>
+<button class="ok" data-a="got">Got it</button>`,
+review:()=>{const g=S.turn.guessed;return `<h2>${esc(S.teams[S.cur].name)}: ${g.length} guessed</h2>
+<p>${S.why==='empty'?'The hat is empty. ':S.why==='giveup'?'Turn ended. ':'Time is up. '}Untick any that were contested.</p>
+<div class="card">${g.length?g.map((n,i)=>`<label class="chk"><input type="checkbox" class="cb" data-i="${i}" checked><span>${esc(n)}</span></label>`).join(''):'<p>No names guessed.</p>'}</div>
+<div class="sp"></div><button data-a="confirm">Confirm score</button>`},
+roundEnd:()=>`<h2>Round ${S.round} complete</h2>${board()}
+<p>${S.round<3?'All names go back in the hat. '+esc(S.teams[S.cur].name)+' resumes with '+S.carry+'s left.':'That was the last round.'}</p>
+<div class="sp"></div><button data-a="nextround">${S.round<3?'Start round '+(S.round+1)+': '+RULES[S.round][0]:'See the winner'}</button>`,
+final:()=>{const ts=S.teams.slice().sort((a,b)=>total(b)-total(a)),top=total(ts[0]),w=ts.filter(t=>total(t)===top);
+ return `<span class="tag">Game over</span><div class="stage"><p>${w.length>1?'It is a tie':'Winner'}</p><div class="big">${w.map(t=>esc(t.name)).join(' & ')}</div><p>${top} names</p></div>${board()}<button data-a="again">New game</button>`}
+};
+
+function render(){$.innerHTML=V[S.screen]();save();window.scrollTo(0,0);
+ const f=$q('.nm,.tn');if(f&&S.screen==='names')f.focus();
+ const r=$q('#tm');if(r)r.oninput=()=>{S.time=+r.value;S.remaining=S.time;r.parentNode.querySelector('b').textContent=(S.time>=60?Math.floor(S.time/60)+'m ':'')+(S.time%60?S.time%60+'s':'')}}
+function draw(){S.turn.current=S.hat.splice(Math.floor(Math.random()*S.hat.length),1)[0]}
+function tick(){const l=S.turn.endAt-Date.now();S.turn.left=l;
+ if(l<=0){end('time');return}
+ const t=$q('#t');if(t){t.textContent=Math.ceil(l/1000);t.classList.toggle('warn',l<=5000)}}
+function end(why){clearInterval(T);T=null;S.why=why;
+ if(why==='empty'){S.carry=Math.max(Math.ceil(S.turn.left/1000),5)}else{S.hat.push(S.turn.current);S.carry=0;if(why==='time')beep()}
+ S.turn.current=null;
+ if(why==='giveup'&&!S.turn.guessed.length){S.turn=null;advance();return}
+ S.screen='review';render()}
+function advance(){S.cur=(S.cur+1)%S.teams.length;S.remaining=S.time;S.screen='pass';render()}
+function sync(){const c=$q('#nm');if(c)c.textContent=S.turn.current;const g=$q('#gc');if(g)g.textContent=S.turn.guessed.length;
+ save()}
+
+const A={
+'np-':()=>{S.np=Math.max(S.nt*2,S.np-1);render()},
+'np+':()=>{S.np=Math.min(30,S.np+1);render()},
+'nt-':()=>{S.nt=Math.max(2,S.nt-1);render()},
+'nt+':()=>{S.nt=Math.min(8,S.nt+1);S.np=Math.max(S.np,S.nt*2);render()},
+begin:()=>{S.names=[];S.pi=0;S.remaining=S.time;S.screen='names';render()},
+addnames:()=>{const v=[...document.querySelectorAll('.nm')].map(i=>i.value.trim());
+ if(v.some(x=>!x)){v.forEach((x,i)=>{if(!x)document.querySelectorAll('.nm')[i].style.borderColor='#ff6b6b'});return}
+ S.names.push(...v);S.pi++;if(S.pi>=S.np&&!S.custom){A.startgame();return}S.screen=S.pi>=S.np?'teams':'names';render()},
+startgame:()=>{const inp=[...document.querySelectorAll('.tn')];
+ S.teams=Array.from({length:S.nt},(_,n)=>({name:(inp[n]&&inp[n].value.trim())||'Team '+(n+1),s:[0,0,0]}));
+ S.round=1;S.cur=0;S.hat=shuffle(S.names);S.remaining=S.time;S.screen='pass';render()},
+passed:()=>{S.screen='ready';render()},
+giveup:()=>{if(confirm('Give up this turn? Play passes to the next team.'))end('giveup')},
+go:()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
+ S.turn={guessed:[],current:null,endAt:Date.now()+S.remaining*1000,left:S.remaining*1000};draw();S.screen='play';render();T=setInterval(tick,200)},
+got:()=>{S.turn.guessed.push(S.turn.current);if(!S.hat.length){end('empty');return}draw();sync()},
+confirm:()=>{const off=new Set([...document.querySelectorAll('.cb')].filter(c=>!c.checked).map(c=>+c.dataset.i));
+ S.teams[S.cur].s[S.round-1]+=S.turn.guessed.length-off.size;S.turn=null;
+ if(S.why==='empty'){S.screen='roundEnd'}else{advance();return}render()},
+nextround:()=>{if(S.round>=3){S.screen='final';render();return}
+ S.round++;S.hat=shuffle(S.names);S.remaining=S.carry;S.screen='ready';render()},
+board:()=>{S.prev=S.screen;S.screen='board';render()},
+back:()=>{S.screen='ready';render()},
+again:()=>{S=fresh();render()}};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a]()});
+document.addEventListener('change',e=>{if(e.target.id==='cust'){S.custom=e.target.checked;save();return}if(e.target.classList.contains('cb'))e.target.closest('label').classList.toggle('off',!e.target.checked)});
+document.addEventListener('visibilitychange',()=>{if(S.screen==='play')tick()});
+render();
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
