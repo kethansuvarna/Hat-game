@@ -86,8 +86,9 @@ home:()=>`<h1>Hat Game</h1><p>Describe it, then one word, then act it out. Same 
 <input type="range" id="tm" min="30" max="120" step="15" value="${S.time}" aria-label="Time per turn"></div></div>
 <div class="sp"></div><button data-a="begin">Add names</button>`,
 names:()=>`<h2>Player ${S.pi+1} of ${S.np}</h2><p>Write 3 famous people. Keep them secret from the others.</p>
-<div class="card">${[0,1,2].map(i=>`<input type="text" class="nm" placeholder="Famous person ${i+1}" autocomplete="off" autocapitalize="words" aria-label="Name ${i+1}">`).join('')}</div>
-<div class="sp"></div><button data-a="addnames">${S.pi+1<S.np?'Hide and pass the phone':'Done'}</button>`,
+<div class="card">${[0,1,2].map(i=>`<input type="text" class="nm" placeholder="Person or famous person ${i+1}" autocomplete="off" autocapitalize="words" aria-label="Name ${i+1}">`).join('')}</div>
+<div class="sp"></div><button data-a="addnames">${S.pi+1<S.np?'Continue':'Done'}</button>`,
+handoff:()=>`<span class="tag">Names saved</span><div class="stage"><div class="big">Pass to the next player</div><p>Player ${S.pi+1} of ${S.np} is next. Don't peek at the last player's names.</p></div><button data-a="nextplayer" class="pulse">Tap here to pass to the next player</button>`,
 teams:()=>`<h2>Name your teams</h2><div class="card">${Array.from({length:S.nt},(_,i)=>`<input type="text" class="tn" value="Team ${i+1}" aria-label="Team ${i+1} name" autocomplete="off">`).join('')}</div>
 <p>${S.names.length} names are in the hat.</p><div class="sp"></div><button data-a="startgame">Start round 1</button>`,
 pass:()=>`<span class="tag">Round ${S.round}: ${RULES[S.round-1][0]}</span><div class="stage"><div class="big">Pass the phone to the next team</div><p>${esc(S.teams[S.cur].name)}, you are up.</p></div><button data-a="passed">I have the phone</button>`,
@@ -135,7 +136,8 @@ const A={
 begin:()=>{S.names=[];S.pi=0;S.remaining=S.time;S.screen='names';render()},
 addnames:()=>{const v=[...document.querySelectorAll('.nm')].map(i=>i.value.trim());
  if(v.some(x=>!x)){v.forEach((x,i)=>{if(!x)document.querySelectorAll('.nm')[i].style.borderColor='#ff6b6b'});return}
- S.names.push(...v);S.pi++;if(S.pi>=S.np&&!S.custom){A.startgame();return}S.screen=S.pi>=S.np?'teams':'names';render()},
+ S.names.push(...v);S.pi++;if(S.pi>=S.np&&!S.custom){A.startgame();return}S.screen=S.pi>=S.np?'teams':'handoff';render()},
+nextplayer:()=>{S.screen='names';render()},
 startgame:()=>{const inp=[...document.querySelectorAll('.tn')];
  S.teams=Array.from({length:S.nt},(_,n)=>({name:(inp[n]&&inp[n].value.trim())||'Team '+(n+1),s:[0,0,0]}));
  S.round=1;S.cur=0;S.hat=shuffle(S.names);S.remaining=S.time;S.screen='pass';render()},
