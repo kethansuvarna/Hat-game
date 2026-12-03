@@ -15,7 +15,7 @@ A phone-friendly, offline-first hat game. Round 1: describe it. Round 2: one wor
 4. Switch on airplane mode and open it from the home screen to check it works.
 
 ## Updating later
-After editing any file, change the cache name at the top of `sw.js` (`hatgame-v4` to `hatgame-v5`, and so on) so phones download the new version. Open the game once online to pick it up.
+After editing any file, change the cache name at the top of `sw.js` (`hatgame-v5` to `hatgame-v6`, and so on) so phones download the new version. Open the game once online to pick it up.
 
 ## Files
 - `index.html` - the whole game

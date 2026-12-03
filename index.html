@@ -61,8 +61,8 @@ const RULES=[
  ['One word','Give a single word as the clue. Just one.'],
  ['Act it out','No words or sounds. Gestures only.']];
 let S=load(),T=null,AC=null;
-function fresh(){return{screen:'home',np:6,nt:2,custom:false,time:60,pi:0,names:[],teams:[],round:1,cur:0,hat:[],remaining:60,carry:0,turn:null,why:''}}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return fresh();
+function fresh(){return{screen:'home',np:6,nt:2,per:3,custom:false,time:60,pi:0,names:[],teams:[],round:1,cur:0,hat:[],remaining:60,carry:0,turn:null,why:''}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return fresh();s.per=s.per||3;
  if(s.screen==='play'){s.hat.push(s.turn.current);s.turn.current=null;s.why='time';s.screen='review'}return s}catch(e){return fresh()}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -81,12 +81,13 @@ const V={
 home:()=>`<h1>Hat Game</h1><p>Describe it, then one word, then act it out. Same names, three rounds.</p>
 <div class="card"><div class="row"><span>Players</span><div class="step"><button data-a="np-">−</button><b>${S.np}</b><button data-a="np+">+</button></div></div>
 <div class="row"><span>Teams</span><div class="step"><button data-a="nt-">−</button><b>${S.nt}</b><button data-a="nt+">+</button></div></div>
+<div class="row"><span>Names per person</span><div class="step"><button data-a="pp-">−</button><b>${S.per}</b><button data-a="pp+">+</button></div></div>
 <label class="row"><span>Choose team names</span><input type="checkbox" id="cust" ${S.custom?'checked':''}></label>
 <div><div class="row"><span>Time per turn</span><b>${S.time>=60?Math.floor(S.time/60)+'m ':''}${S.time%60?S.time%60+'s':''}</b></div>
 <input type="range" id="tm" min="30" max="120" step="15" value="${S.time}" aria-label="Time per turn"></div></div>
 <div class="sp"></div><button data-a="begin">Add names</button>`,
-names:()=>`<h2>Player ${S.pi+1} of ${S.np}</h2><p>Write 3 famous people. Keep them secret from the others.</p>
-<div class="card">${[0,1,2].map(i=>`<input type="text" class="nm" placeholder="Person or famous person ${i+1}" autocomplete="off" autocapitalize="words" aria-label="Name ${i+1}">`).join('')}</div>
+names:()=>`<h2>Player ${S.pi+1} of ${S.np}</h2><p>Write ${S.per} names. Keep them secret from the others.</p>
+<div class="card">${Array.from({length:S.per},(_,i)=>`<input type="text" class="nm" placeholder="Person or famous person ${i+1}" autocomplete="off" autocapitalize="words" aria-label="Name ${i+1}">`).join('')}</div>
 <div class="sp"></div><button data-a="addnames">${S.pi+1<S.np?'Continue':'Done'}</button>`,
 handoff:()=>`<span class="tag">Names saved</span><div class="stage"><div class="big">Pass to the next player</div><p>Player ${S.pi+1} of ${S.np} is next. Don't peek at the last player's names.</p></div><button data-a="nextplayer" class="pulse">Tap here to pass to the next player</button>`,
 teams:()=>`<h2>Name your teams</h2><div class="card">${Array.from({length:S.nt},(_,i)=>`<input type="text" class="tn" value="Team ${i+1}" aria-label="Team ${i+1} name" autocomplete="off">`).join('')}</div>
@@ -131,6 +132,8 @@ function sync(){const c=$q('#nm');if(c)c.textContent=S.turn.current;const g=$q('
 const A={
 'np-':()=>{S.np=Math.max(S.nt*2,S.np-1);render()},
 'np+':()=>{S.np=Math.min(30,S.np+1);render()},
+'pp-':()=>{S.per=Math.max(3,S.per-1);render()},
+'pp+':()=>{S.per=Math.min(10,S.per+1);render()},
 'nt-':()=>{S.nt=Math.max(2,S.nt-1);render()},
 'nt+':()=>{S.nt=Math.min(8,S.nt+1);S.np=Math.max(S.np,S.nt*2);render()},
 begin:()=>{S.names=[];S.pi=0;S.remaining=S.time;S.screen='names';render()},
